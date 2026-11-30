@@ -1,0 +1,55 @@
+{
+  "status": "PASS",
+  "checkedAt": "2026-11-30T15:31:46.587Z",
+  "url": "https://campuscloud-web-20261130.vercel.app",
+  "deploymentId": "dpl_6Cxvhvw7wNj8FSsAcoDmSfqq49Ez",
+  "mode": "frontend-preview; no backend provisioned",
+  "http": [
+    {
+      "path": "/",
+      "status": 200
+    },
+    {
+      "path": "/login",
+      "status": 200
+    },
+    {
+      "path": "/app/rooms",
+      "status": 200
+    },
+    {
+      "path": "/v1/health",
+      "status": 404
+    }
+  ],
+  "findings": [
+    {
+      "viewport": 1440,
+      "path": "/",
+      "overflow": false,
+      "axeViolations": []
+    },
+    {
+      "viewport": 1440,
+      "path": "/login",
+      "overflow": false,
+      "axeViolations": []
+    },
+    {
+      "viewport": 390,
+      "path": "/",
+      "overflow": false,
+      "axeViolations": []
+    },
+    {
+      "viewport": 390,
+      "path": "/login",
+      "overflow": false,
+      "axeViolations": []
+    }
+  ],
+  "appAndCallbackRedirect": "PASS",
+  "noBackendRequests": true,
+  "noBrowserErrors": true,
+  "awsVerifiedServices": 0
+}

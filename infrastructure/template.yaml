@@ -1,0 +1,657 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: CampusCloud demo backend. Prepare only; explicit approval required before deployment.
+Parameters:
+  Stage:
+    Type: String
+    Default: demo
+    AllowedPattern: "^[a-z][a-z0-9]{1,11}$"
+  WebOrigin:
+    Type: String
+    AllowedPattern: "^https://[a-zA-Z0-9.-]+(:443)?$"
+    Description: Exact approved HTTPS frontend origin, without trailing slash.
+  CognitoDomainPrefix:
+    Type: String
+    AllowedPattern: "^[a-z0-9-]{3,50}$"
+  SigningSecretArn:
+    Type: String
+    AllowedPattern: "^arn:[^:]+:secretsmanager:[^:]+:[0-9]{12}:secret:.+$"
+    Description: Existing approved secret containing at least 32 random characters. No secret value here.
+  CreateIamRoles:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+  ApiRoleName:
+    Type: String
+    Default: NOT_CONFIGURED
+  IngestRoleName:
+    Type: String
+    Default: NOT_CONFIGURED
+  OutboxRoleName:
+    Type: String
+    Default: NOT_CONFIGURED
+  IoTErrorLogRoleArn:
+    Type: String
+    Default: ""
+    Description: Existing IoT logs role; required when CreateIamRoles=false and EnableIoT=true.
+  EnableIoT:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+  EnableSns:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+  EnableOutboxSchedule:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: Optional EventBridge scheduler adds a supporting service; approve separately.
+  EnableMonitoring:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+Rules:
+  ExistingRolesRequired:
+    RuleCondition: !Equals [!Ref CreateIamRoles, "false"]
+    Assertions:
+      - Assert:
+          !And [
+            !Not [!Equals [!Ref ApiRoleName, NOT_CONFIGURED]],
+            !Not [!Equals [!Ref IngestRoleName, NOT_CONFIGURED]],
+            !Not [!Equals [!Ref OutboxRoleName, NOT_CONFIGURED]],
+          ]
+        AssertDescription: Supply approved existing Lambda roles or explicitly approve role creation.
+  ExistingIoTLoggingRoleRequired:
+    RuleCondition:
+      !And [
+        !Equals [!Ref CreateIamRoles, "false"],
+        !Equals [!Ref EnableIoT, "true"],
+      ]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref IoTErrorLogRoleArn, ""]]
+        AssertDescription: Existing IoT error log role required in restricted IAM mode.
+Conditions:
+  MakeRoles: !Equals [!Ref CreateIamRoles, "true"]
+  MakeIoT: !Equals [!Ref EnableIoT, "true"]
+  MakeIoTRole: !And [!Condition MakeRoles, !Condition MakeIoT]
+  MakeSns: !Equals [!Ref EnableSns, "true"]
+  MakeSchedule: !Equals [!Ref EnableOutboxSchedule, "true"]
+  MakeMonitoring: !Equals [!Ref EnableMonitoring, "true"]
+Globals:
+  Function:
+    Runtime: nodejs24.x
+    Architectures: [x86_64]
+    Timeout: 28
+    MemorySize: 512
+    CodeUri: ../dist/lambda/
+    Environment:
+      Variables:
+        CAMPUSCLOUD_MODE: aws
+        STAGE: !Ref Stage
+        TABLE_NAME: !Ref Data
+    Tags:
+      Project: CampusCloud
+      Environment: !Ref Stage
+      Owner: team
+Resources:
+  Data:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub "campuscloud-${Stage}-data"
+      BillingMode: PAY_PER_REQUEST
+      SSESpecification: { SSEEnabled: true }
+      TimeToLiveSpecification: { AttributeName: ttl, Enabled: true }
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+        - { AttributeName: kindPk, AttributeType: S }
+        - { AttributeName: kindSk, AttributeType: S }
+        - { AttributeName: scope1Pk, AttributeType: S }
+        - { AttributeName: scope1Sk, AttributeType: S }
+        - { AttributeName: scope2Pk, AttributeType: S }
+        - { AttributeName: scope2Sk, AttributeType: S }
+      KeySchema:
+        [
+          { AttributeName: pk, KeyType: HASH },
+          { AttributeName: sk, KeyType: RANGE },
+        ]
+      GlobalSecondaryIndexes:
+        - IndexName: KindIndex
+          KeySchema:
+            [
+              { AttributeName: kindPk, KeyType: HASH },
+              { AttributeName: kindSk, KeyType: RANGE },
+            ]
+          Projection: { ProjectionType: ALL }
+        - IndexName: Scope1Index
+          KeySchema:
+            [
+              { AttributeName: scope1Pk, KeyType: HASH },
+              { AttributeName: scope1Sk, KeyType: RANGE },
+            ]
+          Projection: { ProjectionType: ALL }
+        - IndexName: Scope2Index
+          KeySchema:
+            [
+              { AttributeName: scope2Pk, KeyType: HASH },
+              { AttributeName: scope2Sk, KeyType: RANGE },
+            ]
+          Projection: { ProjectionType: ALL }
+      Tags:
+        [
+          { Key: Project, Value: CampusCloud },
+          { Key: Environment, Value: !Ref Stage },
+        ]
+  Attachments:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:
+        {
+          BlockPublicAcls: true,
+          BlockPublicPolicy: true,
+          IgnorePublicAcls: true,
+          RestrictPublicBuckets: true,
+        }
+      OwnershipControls: { Rules: [{ ObjectOwnership: BucketOwnerEnforced }] }
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          [{ ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 } }]
+      CorsConfiguration:
+        CorsRules:
+          - AllowedOrigins: [!Ref WebOrigin]
+            AllowedMethods: [POST]
+            AllowedHeaders: ["Content-Type", "x-amz-server-side-encryption"]
+            MaxAge: 300
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireQuarantine
+            Status: Enabled
+            Prefix: pending/
+            ExpirationInDays: 1
+            AbortIncompleteMultipartUpload: { DaysAfterInitiation: 1 }
+      Tags:
+        [
+          { Key: Project, Value: CampusCloud },
+          { Key: Environment, Value: !Ref Stage },
+        ]
+  AttachmentTlsPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Attachments
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource: [!GetAtt Attachments.Arn, !Sub "${Attachments.Arn}/*"]
+            Condition: { Bool: { "aws:SecureTransport": "false" } }
+  Pool:
+    Type: AWS::Cognito::UserPool
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      UserPoolName: !Sub "campuscloud-${Stage}"
+      AdminCreateUserConfig: { AllowAdminCreateUserOnly: true }
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      Policies:
+        {
+          PasswordPolicy:
+            {
+              MinimumLength: 14,
+              RequireLowercase: true,
+              RequireUppercase: true,
+              RequireNumbers: true,
+              RequireSymbols: true,
+            },
+        }
+      UserPoolTags: { Project: CampusCloud, Environment: !Ref Stage }
+  ApiScopes:
+    Type: AWS::Cognito::UserPoolResourceServer
+    Properties:
+      UserPoolId: !Ref Pool
+      Identifier: campuscloud
+      Name: CampusCloud API
+      Scopes:
+        [
+          {
+            ScopeName: api,
+            ScopeDescription: Authorized CampusCloud API access,
+          },
+        ]
+  Client:
+    Type: AWS::Cognito::UserPoolClient
+    DependsOn: ApiScopes
+    Properties:
+      UserPoolId: !Ref Pool
+      ClientName: !Sub "campuscloud-${Stage}-spa"
+      GenerateSecret: false
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid, email, profile, campuscloud/api]
+      SupportedIdentityProviders: [COGNITO]
+      CallbackURLs: [!Sub "${WebOrigin}/auth/callback"]
+      LogoutURLs: [!Ref WebOrigin]
+      AccessTokenValidity: 60
+      IdTokenValidity: 60
+      RefreshTokenValidity: 1
+      TokenValidityUnits:
+        { AccessToken: minutes, IdToken: minutes, RefreshToken: days }
+      PreventUserExistenceErrors: ENABLED
+      EnableTokenRevocation: true
+  PoolDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties: { Domain: !Ref CognitoDomainPrefix, UserPoolId: !Ref Pool }
+  StudentGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties: { GroupName: Student, UserPoolId: !Ref Pool }
+  LecturerGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties: { GroupName: Lecturer, UserPoolId: !Ref Pool }
+  AdminGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties: { GroupName: Admin, UserPoolId: !Ref Pool }
+  Topic:
+    Type: AWS::SNS::Topic
+    Condition: MakeSns
+    Properties:
+      TopicName: !Sub "campuscloud-${Stage}-ops"
+      Tags:
+        [
+          { Key: Project, Value: CampusCloud },
+          { Key: Environment, Value: !Ref Stage },
+        ]
+  ApiLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      { LogGroupName: !Sub "/campuscloud/${Stage}/http", RetentionInDays: 7 }
+  ApiFunctionLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      {
+        LogGroupName: !Sub "/aws/lambda/campuscloud-${Stage}-api",
+        RetentionInDays: 7,
+      }
+  IngestFunctionLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      {
+        LogGroupName: !Sub "/aws/lambda/campuscloud-${Stage}-ingest",
+        RetentionInDays: 7,
+      }
+  OutboxFunctionLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      {
+        LogGroupName: !Sub "/aws/lambda/campuscloud-${Stage}-outbox",
+        RetentionInDays: 7,
+      }
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: !Ref Stage
+      CorsConfiguration:
+        AllowOrigins: [!Ref WebOrigin]
+        AllowMethods: [GET, POST, PATCH, OPTIONS]
+        AllowHeaders: [Authorization, Content-Type, Idempotency-Key]
+        ExposeHeaders: [X-Request-Id]
+        MaxAge: 300
+      AccessLogSettings:
+        DestinationArn: !GetAtt ApiLogs.Arn
+        Format: '{"requestId":"$context.requestId","routeKey":"$context.routeKey","status":"$context.status","latency":"$context.responseLatency"}'
+      DefaultRouteSettings:
+        { ThrottlingBurstLimit: 20, ThrottlingRateLimit: 10 }
+      Auth:
+        DefaultAuthorizer: CognitoJwt
+        Authorizers:
+          CognitoJwt:
+            IdentitySource: "$request.header.Authorization"
+            AuthorizationScopes: [campuscloud/api]
+            JwtConfiguration:
+              issuer: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${Pool}"
+              audience: [!Ref Client]
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: ApiFunctionLogs
+    Properties:
+      FunctionName: !Sub "campuscloud-${Stage}-api"
+      Handler: lambda.handler
+      ReservedConcurrentExecutions: 5
+      Role:
+        !If [
+          MakeRoles,
+          !GetAtt ApiRole.Arn,
+          !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${ApiRoleName}",
+        ]
+      Environment:
+        Variables:
+          ATTACHMENT_BUCKET: !Ref Attachments
+          COGNITO_USER_POOL_ID: !Ref Pool
+          COGNITO_CLIENT_ID: !Ref Client
+          WEB_ORIGIN: !Ref WebOrigin
+          QR_SECRET_ARN: !Ref SigningSecretArn
+          IOT_ENABLED: !Ref EnableIoT
+          SNS_TOPIC_ARN: !If [MakeSns, !Ref Topic, !Ref AWS::NoValue]
+      Events:
+        Health:
+          Type: HttpApi
+          Properties:
+            {
+              ApiId: !Ref HttpApi,
+              Path: /v1/health,
+              Method: GET,
+              Auth: { Authorizer: NONE },
+            }
+        Api:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Path: "/v1/{proxy+}", Method: ANY }
+  IngestFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: IngestFunctionLogs
+    Properties:
+      FunctionName: !Sub "campuscloud-${Stage}-ingest"
+      Handler: iot-handler.handler
+      ReservedConcurrentExecutions: 2
+      Role:
+        !If [
+          MakeRoles,
+          !GetAtt IngestRole.Arn,
+          !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${IngestRoleName}",
+        ]
+      EventInvokeConfig:
+        { MaximumEventAgeInSeconds: 60, MaximumRetryAttempts: 1 }
+  OutboxFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: OutboxFunctionLogs
+    Properties:
+      FunctionName: !Sub "campuscloud-${Stage}-outbox"
+      Handler: outbox-handler.handler
+      ReservedConcurrentExecutions: 1
+      Timeout: 60
+      Role:
+        !If [
+          MakeRoles,
+          !GetAtt OutboxRole.Arn,
+          !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${OutboxRoleName}",
+        ]
+      Environment:
+        Variables:
+          ATTACHMENT_BUCKET: !Ref Attachments
+          COGNITO_USER_POOL_ID: !Ref Pool
+          COGNITO_CLIENT_ID: !Ref Client
+          WEB_ORIGIN: !Ref WebOrigin
+          QR_SECRET_ARN: !Ref SigningSecretArn
+          SNS_TOPIC_ARN: !If [MakeSns, !Ref Topic, !Ref AWS::NoValue]
+  OutboxSchedule:
+    Type: AWS::Events::Rule
+    Condition: MakeSchedule
+    Properties:
+      ScheduleExpression: rate(1 minute)
+      State: ENABLED
+      Targets: [{ Arn: !GetAtt OutboxFunction.Arn, Id: outbox }]
+  OutboxSchedulePermission:
+    Type: AWS::Lambda::Permission
+    Condition: MakeSchedule
+    Properties:
+      FunctionName: !Ref OutboxFunction
+      Action: "lambda:InvokeFunction"
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt OutboxSchedule.Arn
+  ApiRole:
+    Type: AWS::IAM::Role
+    Condition: MakeRoles
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          [
+            {
+              Effect: Allow,
+              Principal: { Service: lambda.amazonaws.com },
+              Action: "sts:AssumeRole",
+            },
+          ]
+      Policies:
+        - PolicyName: CampusCloudApi
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - {
+                  Effect: Allow,
+                  Action:
+                    [
+                      "dynamodb:GetItem",
+                      "dynamodb:Query",
+                      "dynamodb:PutItem",
+                      "dynamodb:DeleteItem",
+                      "dynamodb:UpdateItem",
+                    ],
+                  Resource: [!GetAtt Data.Arn, !Sub "${Data.Arn}/index/*"],
+                }
+              - {
+                  Effect: Allow,
+                  Action: ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+                  Resource:
+                    [
+                      !Sub "${Attachments.Arn}/pending/${Stage}/*",
+                      !Sub "${Attachments.Arn}/ready/${Stage}/*",
+                    ],
+                }
+              - {
+                  Effect: Allow,
+                  Action: ["secretsmanager:GetSecretValue"],
+                  Resource: !Ref SigningSecretArn,
+                }
+              - {
+                  Effect: Allow,
+                  Action: ["logs:CreateLogStream", "logs:PutLogEvents"],
+                  Resource: !GetAtt ApiFunctionLogs.Arn,
+                }
+  IngestRole:
+    Type: AWS::IAM::Role
+    Condition: MakeRoles
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          [
+            {
+              Effect: Allow,
+              Principal: { Service: lambda.amazonaws.com },
+              Action: "sts:AssumeRole",
+            },
+          ]
+      Policies:
+        - PolicyName: CampusCloudIngest
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - {
+                  Effect: Allow,
+                  Action:
+                    [
+                      "dynamodb:GetItem",
+                      "dynamodb:Query",
+                      "dynamodb:PutItem",
+                      "dynamodb:UpdateItem",
+                    ],
+                  Resource: [!GetAtt Data.Arn, !Sub "${Data.Arn}/index/*"],
+                }
+              - {
+                  Effect: Allow,
+                  Action: ["logs:CreateLogStream", "logs:PutLogEvents"],
+                  Resource: !GetAtt IngestFunctionLogs.Arn,
+                }
+  OutboxRole:
+    Type: AWS::IAM::Role
+    Condition: MakeRoles
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          [
+            {
+              Effect: Allow,
+              Principal: { Service: lambda.amazonaws.com },
+              Action: "sts:AssumeRole",
+            },
+          ]
+      Policies:
+        - PolicyName: CampusCloudOutbox
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - {
+                  Effect: Allow,
+                  Action:
+                    [
+                      "dynamodb:GetItem",
+                      "dynamodb:Query",
+                      "dynamodb:PutItem",
+                      "dynamodb:UpdateItem",
+                    ],
+                  Resource: [!GetAtt Data.Arn, !Sub "${Data.Arn}/index/*"],
+                }
+              - {
+                  Effect: Allow,
+                  Action: ["secretsmanager:GetSecretValue"],
+                  Resource: !Ref SigningSecretArn,
+                }
+              - !If [
+                  MakeSns,
+                  {
+                    Effect: Allow,
+                    Action: ["sns:Publish"],
+                    Resource: !Ref Topic,
+                  },
+                  !Ref AWS::NoValue,
+                ]
+              - {
+                  Effect: Allow,
+                  Action: ["logs:CreateLogStream", "logs:PutLogEvents"],
+                  Resource: !GetAtt OutboxFunctionLogs.Arn,
+                }
+  DemoThing:
+    Type: AWS::IoT::Thing
+    Condition: MakeIoT
+    Properties:
+      {
+        ThingName: esp32-1,
+        AttributePayload:
+          { Attributes: { Project: CampusCloud, roomId: lab-iot } },
+      }
+  DevicePolicy:
+    Type: AWS::IoT::Policy
+    Condition: MakeIoT
+    Properties:
+      PolicyName: !Sub "campuscloud-${Stage}-esp32-1"
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: "iot:Connect"
+            Resource: !Sub "arn:${AWS::Partition}:iot:${AWS::Region}:${AWS::AccountId}:client/esp32-1"
+            Condition: { Bool: { "iot:Connection.Thing.IsAttached": "true" } }
+          - Effect: Allow
+            Action: "iot:Publish"
+            Resource: !Sub "arn:${AWS::Partition}:iot:${AWS::Region}:${AWS::AccountId}:topic/campuscloud/usk/lab-iot/telemetry"
+  IoTErrorLogs:
+    Type: AWS::Logs::LogGroup
+    Condition: MakeIoT
+    Properties:
+      {
+        LogGroupName: !Sub "/campuscloud/${Stage}/iot-errors",
+        RetentionInDays: 7,
+      }
+  IoTErrorRole:
+    Type: AWS::IAM::Role
+    Condition: MakeIoTRole
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          [
+            {
+              Effect: Allow,
+              Principal: { Service: iot.amazonaws.com },
+              Action: "sts:AssumeRole",
+              Condition:
+                { StringEquals: { "aws:SourceAccount": !Ref AWS::AccountId } },
+            },
+          ]
+      Policies:
+        - PolicyName: IoTErrorLogging
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              [
+                {
+                  Effect: Allow,
+                  Action: ["logs:CreateLogStream", "logs:PutLogEvents"],
+                  Resource: !GetAtt IoTErrorLogs.Arn,
+                },
+              ]
+  TelemetryRule:
+    Type: AWS::IoT::TopicRule
+    Condition: MakeIoT
+    Properties:
+      RuleName: !Sub "campuscloud_${Stage}_telemetry"
+      TopicRulePayload:
+        AwsIotSqlVersion: "2016-03-23"
+        RuleDisabled: false
+        Sql: "SELECT {'schemaVersion': schemaVersion, 'messageId': messageId, 'deviceId': deviceId, 'roomId': roomId, 'recordedAt': recordedAt, 'temperatureC': temperatureC, 'humidityPct': humidityPct, 'motionDetected': motionDetected, 'batteryPct': batteryPct} AS payload, topic() AS sourceTopic, clientid() AS sourceClientId FROM 'campuscloud/usk/+/telemetry'"
+        Actions: [{ Lambda: { FunctionArn: !GetAtt IngestFunction.Arn } }]
+        ErrorAction:
+          CloudwatchLogs:
+            LogGroupName: !Ref IoTErrorLogs
+            RoleArn:
+              !If [MakeRoles, !GetAtt IoTErrorRole.Arn, !Ref IoTErrorLogRoleArn]
+  IoTInvokePermission:
+    Type: AWS::Lambda::Permission
+    Condition: MakeIoT
+    Properties:
+      Action: "lambda:InvokeFunction"
+      FunctionName: !Ref IngestFunction
+      Principal: iot.amazonaws.com
+      SourceAccount: !Ref AWS::AccountId
+      SourceArn: !Sub "arn:${AWS::Partition}:iot:${AWS::Region}:${AWS::AccountId}:rule/campuscloud_${Stage}_telemetry"
+  ApiErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: MakeMonitoring
+    Properties:
+      AlarmDescription: CampusCloud API Lambda errors; no email action configured implicitly.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{ Name: FunctionName, Value: !Ref ApiFunction }]
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+  OperationsDashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Condition: MakeMonitoring
+    Properties:
+      DashboardName: !Sub "CampusCloud-${Stage}"
+      DashboardBody: !Sub '{"widgets":[{"type":"metric","x":0,"y":0,"width":12,"height":6,"properties":{"title":"API errors and throttles","region":"${AWS::Region}","stat":"Sum","period":60,"metrics":[["AWS/Lambda","Errors","FunctionName","${ApiFunction}"],["AWS/Lambda","Throttles","FunctionName","${ApiFunction}"]]}},{"type":"metric","x":12,"y":0,"width":12,"height":6,"properties":{"title":"Ingestion and outbox invocations","region":"${AWS::Region}","stat":"Sum","period":60,"metrics":[["AWS/Lambda","Invocations","FunctionName","${IngestFunction}"],["AWS/Lambda","Invocations","FunctionName","${OutboxFunction}"]]}}]}'
+Outputs:
+  ApiBaseUrl:
+    {
+      Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/${Stage}/v1",
+    }
+  UserPoolId: { Value: !Ref Pool }
+  UserPoolClientId: { Value: !Ref Client }
+  CognitoDomain:
+    {
+      Value: !Sub "https://${CognitoDomainPrefix}.auth.${AWS::Region}.amazoncognito.com",
+    }
+  TableName: { Value: !Ref Data }
+  AttachmentBucket: { Value: !Ref Attachments }
+  SnsTopicArn: { Condition: MakeSns, Value: !Ref Topic }

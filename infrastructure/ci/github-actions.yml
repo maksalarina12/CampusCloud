@@ -1,0 +1,34 @@
+# Activation: copy to .github/workflows/ci.yml with a GitHub credential that
+# permits workflow changes. This template is not an active GitHub Actions job.
+name: Local verification
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chrome
+      - run: npm run lint && npm run typecheck
+      - run: npm run test && npm run test:integration
+      - run: npm run build && npm run test:smoke && npm run artifacts:validate
+      - run: npm run infra:validate && npm run api:validate
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: local-test-evidence
+          path: |
+            playwright-report/
+            docs/evidence/*.png
+          retention-days: 7

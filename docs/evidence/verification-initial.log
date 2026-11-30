@@ -1,0 +1,166 @@
+2026-11-30T14:18:53Z
+
+> campuscloud@0.1.0 lint
+> eslint . --max-warnings 0
+
+
+> campuscloud@0.1.0 typecheck
+> tsc --noEmit
+
+
+> campuscloud@0.1.0 test
+> vitest run --exclude '**/*.integration.test.ts'
+
+
+ RUN  v5.1.2 ${PROJECT_ROOT}
+
+
+ Test Files  4 passed (4)
+      Tests  20 passed (20)
+   Start at  21:19:10
+   Duration  3.63s (import 64%, tests 29%, transform 6%, worker 1%)
+
+    Isolate  4 workers spawned · ~177ms startup each (spawn + environment, per file)
+             at least ~532ms faster with isolate: false — reuses workers across files instead of one per file
+
+
+> campuscloud@0.1.0 test:integration
+> vitest run apps/api/tests/*.integration.test.ts
+
+
+ RUN  v5.1.2 ${PROJECT_ROOT}
+
+
+ Test Files  5 passed (5)
+      Tests  28 passed (28)
+   Start at  21:19:15
+   Duration  4.04s (tests 49%, import 46%, transform 4%, worker 1%)
+
+    Isolate  5 workers spawned · ~145ms startup each (spawn + environment, per file)
+             at least ~578ms faster with isolate: false — reuses workers across files instead of one per file
+
+
+> campuscloud@0.1.0 build
+> npm run typecheck && vite build --config apps/web/vite.config.ts && tsx scripts/build-api.ts
+
+
+> campuscloud@0.1.0 typecheck
+> tsc --noEmit
+
+vite v8.4.0 building client environment for production...
+transforming...
+✓ 3213 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/web/index.html                        0.63 kB │ gzip:   0.41 kB
+dist/web/assets/index-CGIpYXBt.css        52.37 kB │ gzip:  10.11 kB
+dist/web/assets/refresh-cw-BJYzvjxF.js     0.35 kB │ gzip:   0.24 kB
+dist/web/assets/local-login-Bc2gS5Y9.js    1.19 kB │ gzip:   0.67 kB
+dist/web/assets/attendance-BigT0oHN.js    34.27 kB │ gzip:  12.68 kB
+dist/web/assets/monitoring-o2Gpptph.js   445.79 kB │ gzip: 125.68 kB
+dist/web/assets/index-KGXLEcWw.js        462.86 kB │ gzip: 140.21 kB
+dist/web/assets/scanner-DbSXpm10.js      478.17 kB │ gzip: 125.37 kB
+
+✓ built in 822ms
+API bundles built. No deployment performed.
+
+> campuscloud@0.1.0 test:smoke
+> tsx scripts/smoke-local.ts
+
+PASS: production API process restart preserves booking and signing key.
+PASS: bounded local simulator normal.
+PASS: bounded local simulator hot.
+PASS: bounded local simulator no-motion.
+PASS: bounded local simulator invalid.
+PASS: bounded local simulator disconnect.
+PASS: local outbox executes without sending email.
+
+> campuscloud@0.1.0 artifacts:validate
+> tsx scripts/check-artifacts.ts
+
+vite v8.4.0 building client environment for production...
+transforming...
+✓ 3212 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/web-aws/index.html                       0.63 kB │ gzip:   0.41 kB
+dist/web-aws/assets/index-CGIpYXBt.css       52.37 kB │ gzip:  10.11 kB
+dist/web-aws/assets/refresh-cw-CAp8_-4y.js    0.35 kB │ gzip:   0.24 kB
+dist/web-aws/assets/attendance-EcFVcHLI.js   34.27 kB │ gzip:  12.67 kB
+dist/web-aws/assets/monitoring-CtydtvTd.js  444.75 kB │ gzip: 125.25 kB
+dist/web-aws/assets/index-Cj67kk9U.js       462.47 kB │ gzip: 140.11 kB
+dist/web-aws/assets/scanner-jl3k_wko.js     478.17 kB │ gzip: 125.37 kB
+
+✓ built in 653ms
+PASS: AWS frontend omits local identity selector and simulator/outbox endpoints.
+PASS: three Lambda handler exports import and packaged Sharp decodes on linux/x64; no handler invoked.
+This host import is not an Amazon Linux runtime or deployed AWS test. Rebuild for the approved Lambda platform.
+
+> campuscloud@0.1.0 infra:validate
+> tsx infrastructure/scripts/validate.ts
+
+Infrastructure syntax and security invariants PASS. No cloud calls. Run cfn-lint for AWS resource-schema validation; this check is not deployment verification.
+
+> campuscloud@0.1.0 api:validate
+> tsx scripts/openapi.ts --check
+
+OpenAPI drift/reference check PASS: 48 paths, 54 operations. No cloud calls.
+
+> campuscloud@0.1.0 test:e2e
+> playwright test
+
+[WebServer] .env not found. Continuing without it.
+[WebServer] .env not found. Continuing without it.
+
+Running 6 tests using 1 worker
+
+  ✓  1 tests/e2e/journeys.spec.ts:30:1 › BOOK UI: student requests, admin approves, student refreshes and sees persisted outcome (11.0s)
+  ✓  2 tests/e2e/journeys.spec.ts:74:1 › ATT UI: lecturer creates QR, enrolled student checks in and duplicate returns feedback (8.4s)
+  ✓  3 tests/e2e/journeys.spec.ts:125:1 › TKT UI: create private ticket, upload image, admin triages with history (7.2s)
+  ✓  4 tests/e2e/journeys.spec.ts:170:1 › IoT UI: admin publishes synthetic reading and validates rejection; system reports simulations (5.8s)
+  ✓  5 tests/e2e/journeys.spec.ts:195:1 › EVT UI: admin creates/edits, student registers from detail, participant CSV and cancellation persist (8.8s)
+  ✘  6 tests/e2e/journeys.spec.ts:267:1 › UI: desktop/mobile, keyboard, empty/error/logout and WCAG automated checks (10.2s)
+
+
+  1) tests/e2e/journeys.spec.ts:267:1 › UI: desktop/mobile, keyboard, empty/error/logout and WCAG automated checks 
+
+    Error: expect(locator).toBeFocused() failed
+
+    Locator:  getByRole('link', { name: 'Lewati navigasi' })
+    Expected: focused
+    Received: inactive
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toBeFocused" getByRole('link', { name: 'Lewati navigasi' }) with timeout 5000ms
+      - waiting for getByRole('link', { name: 'Lewati navigasi' })
+        14 × locator resolved to <a href="#main" class="skip-link">Lewati navigasi</a>
+           - unexpected value "inactive"
+
+
+      284 |   await expect(
+      285 |     page.getByRole("link", { name: "Lewati navigasi" }),
+    > 286 |   ).toBeFocused();
+          |     ^
+      287 |   await page.keyboard.press("Enter");
+      288 |   await expect(page.getByRole("main")).toBeFocused();
+      289 |   await page.setViewportSize({ width: 360, height: 800 });
+        at ${PROJECT_ROOT}/tests/e2e/journeys.spec.ts:286:5
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/journeys-UI-desktop-mobile-286a0-t-and-WCAG-automated-checks/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/journeys-UI-desktop-mobile-286a0-t-and-WCAG-automated-checks/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/journeys-UI-desktop-mobile-286a0-t-and-WCAG-automated-checks/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/journeys-UI-desktop-mobile-286a0-t-and-WCAG-automated-checks/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    tests/e2e/journeys.spec.ts:267:1 › UI: desktop/mobile, keyboard, empty/error/logout and WCAG automated checks 
+  5 passed (57.3s)

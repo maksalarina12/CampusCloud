@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "checkedAt": "2026-11-30T17:00:32.999Z",
+  "checks": [
+    "student session cannot access admin audit",
+    "unpublished synthetic account cannot sign into public preview",
+    "repeated idempotency key creates no duplicate booking",
+    "student cannot approve a booking",
+    "concurrent real API approvals for overlapping slots yield one success and one conflict",
+    "both verification bookings cancelled through authorized API and slot locks released"
+  ]
+}

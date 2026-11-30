@@ -1,0 +1,18 @@
+{
+  "status": "PASS",
+  "checkedAt": "2026-11-30T16:57:49.084Z",
+  "baseURL": "https://campuscloud-web-20261130.vercel.app",
+  "independentBrowserContexts": 4,
+  "checks": [
+    "four synthetic identities sign in without credentials in independent browser contexts",
+    "student request and admin approval synchronize automatically across independent browsers without reload",
+    "approved booking survives a full browser refresh",
+    "lecturer token works across browsers, roster auto-refreshes, and duplicate attendance is rejected",
+    "ticket, validated image download, admin status, and history synchronize across browsers",
+    "two independent student identities register for an admin event and appear in participant CSV",
+    "sensor simulator persists readings and all nine AWS services remain explicitly unverified simulations",
+    "desktop and 360px mobile views pass selected automated WCAG checks with no horizontal overflow",
+    "logout removes the session and protected pages return to sign-in"
+  ],
+  "browserErrors": []
+}

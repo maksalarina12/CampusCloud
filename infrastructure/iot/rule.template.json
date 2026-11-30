@@ -1,0 +1,7 @@
+{
+  "sql": "SELECT {'schemaVersion': schemaVersion, 'messageId': messageId, 'deviceId': deviceId, 'roomId': roomId, 'recordedAt': recordedAt, 'temperatureC': temperatureC, 'humidityPct': humidityPct, 'motionDetected': motionDetected, 'batteryPct': batteryPct} AS payload, topic() AS sourceTopic, clientid() AS sourceClientId FROM 'campuscloud/usk/+/telemetry'",
+  "awsIotSqlVersion": "2016-03-23",
+  "ruleDisabled": false,
+  "actions": [{ "lambda": { "functionArn": "APPROVED_INGEST_FUNCTION_ARN" } }],
+  "description": "Rule metadata wraps selected payload fields; publisher cannot override clientid/topic. Add scoped Lambda invocation permission and approved error action from SAM template."
+}

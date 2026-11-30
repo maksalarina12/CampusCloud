@@ -1,0 +1,17 @@
+.git
+.env*
+.local
+.aws-sam
+node_modules
+dist
+video
+.design
+docs/evidence
+playwright-report
+test-results
+coverage
+*.sqlite*
+*.pem
+*.key
+*.p12
+*.pfx

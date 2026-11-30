@@ -1,0 +1,102 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Optional CampusCloud EC2 frontend. Requires approved VPC/subnet, HTTPS domain, certificate and public IPv4 costs.
+Parameters:
+  Stage:
+    { Type: String, Default: demo, AllowedPattern: "^[a-z][a-z0-9]{1,11}$" }
+  VpcId: { Type: "AWS::EC2::VPC::Id" }
+  SubnetId: { Type: "AWS::EC2::Subnet::Id" }
+  ImageId:
+    {
+      Type: "AWS::EC2::Image::Id",
+      Description: Approved x86_64 Amazon Linux 2023 AMI in selected region,
+    }
+  InstanceType:
+    {
+      Type: String,
+      Default: t3.micro,
+      AllowedValues: [t3.micro, t3.small, t2.micro],
+    }
+  InstanceProfileName:
+    {
+      Type: String,
+      Default: "",
+      Description: Approved existing SSM instance profile; no IAM role is created,
+    }
+  ApprovedIngressCidr:
+    {
+      Type: String,
+      Description: "Approved HTTPS client CIDR, use public ingress only after approval",
+    }
+Conditions:
+  HasProfile: !Not [!Equals [!Ref InstanceProfileName, ""]]
+Resources:
+  WebSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: HTTPS only. No public SSH or HTTP listener.
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        [
+          {
+            IpProtocol: tcp,
+            FromPort: 443,
+            ToPort: 443,
+            CidrIp: !Ref ApprovedIngressCidr,
+          },
+        ]
+      SecurityGroupEgress:
+        [{ IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: "0.0.0.0/0" }]
+      Tags:
+        [
+          { Key: Project, Value: CampusCloud },
+          { Key: Environment, Value: !Ref Stage },
+        ]
+  Frontend:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref ImageId
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile:
+        !If [HasProfile, !Ref InstanceProfileName, !Ref AWS::NoValue]
+      MetadataOptions:
+        {
+          HttpTokens: required,
+          HttpEndpoint: enabled,
+          HttpPutResponseHopLimit: 1,
+        }
+      Monitoring: false
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            {
+              VolumeType: gp3,
+              VolumeSize: 8,
+              Encrypted: true,
+              DeleteOnTermination: true,
+            }
+      NetworkInterfaces:
+        - DeviceIndex: "0"
+          AssociatePublicIpAddress: true
+          SubnetId: !Ref SubnetId
+          GroupSet: [!Ref WebSecurityGroup]
+      UserData:
+        Fn::Base64: |
+          #!/bin/bash
+          set -euo pipefail
+          dnf install -y nginx
+          systemctl disable --now nginx
+          install -d -m 755 /srv/campuscloud/releases
+          install -d -m 700 /etc/nginx/tls
+          # HTTPS is intentionally NOT started until approved certificate + configuration are installed.
+      Tags:
+        [
+          { Key: Name, Value: !Sub "campuscloud-${Stage}-web" },
+          { Key: Project, Value: CampusCloud },
+          { Key: Environment, Value: !Ref Stage },
+        ]
+Outputs:
+  InstanceId: { Value: !Ref Frontend }
+  Readiness:
+    {
+      Value: "TLS and artifact installation required. UserData does not expose an insecure login.",
+    }

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#102844">
+    <meta name="description" content="Film demo CampusCloud: reservasi ruang, kehadiran, fasilitas, dan monitoring. Prototipe lokal dengan data sintetis; AWS belum terhubung.">
+    <meta property="og:title" content="CampusCloud — Ruang untuk ide besar.">
+    <meta property="og:description" content="Saksikan demo produk 64 detik. Reservasi, kehadiran, fasilitas, dan monitoring dalam satu alur kampus.">
+    <meta property="og:image" content="/CampusCloud-poster.jpg">
+    <title>CampusCloud — Product Film</title>
+    <link rel="icon" type="image/svg+xml" href="/mark.svg">
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/player.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#film">Lewati ke video</a>
+    <header class="masthead wrap">
+      <a class="brand" href="/" aria-label="CampusCloud beranda">
+        <img src="/mark.svg" width="36" height="36" alt="">
+        <span>CampusCloud</span>
+      </a>
+      <span class="edition">PRODUCT FILM <span aria-hidden="true">/</span> 01:04</span>
+    </header>
+    <main class="wrap">
+      <section class="intro" aria-labelledby="title">
+        <div>
+          <p class="eyebrow">SMART CAMPUS SERVICE</p>
+          <h1 id="title">Ruang untuk<br><span>ide besar.</span></h1>
+        </div>
+        <div class="intro-aside">
+          <p>Reservasi ruang. Kehadiran. Fasilitas.<br class="wide"> Kondisi ruangan. Dalam satu alur kampus.</p>
+          <p class="format">64 DETIK <span>/</span> FULL HD <span>/</span> MUSIK ORISINAL</p>
+        </div>
+      </section>
+      <section id="film" class="film" aria-label="Video demo CampusCloud" tabindex="-1">
+        <video id="demo" controls playsinline preload="metadata" poster="/CampusCloud-poster.jpg" aria-label="Film demo CampusCloud, 64 detik" aria-describedby="film-note">
+          <source src="/CampusCloud-Motion-Demo-1080p.mp4" type="video/mp4">
+          <track kind="captions" src="/CampusCloud-ID.vtt" srclang="id" label="Bahasa Indonesia">
+          Browser Anda tidak mendukung pemutar video. Gunakan tautan Unduh MP4 di bawah.
+        </video>
+        <div class="film-bar">
+          <span id="film-note">UI APLIKASI ASLI <span class="separator">/</span> DATA SINTETIS</span>
+          <a href="/CampusCloud-Motion-Demo-1080p.mp4" download="CampusCloud-Demo.mp4">Unduh MP4 <span aria-hidden="true">↗</span></a>
+        </div>
+        <p id="player-status" role="status" class="sr-only"></p>
+      </section>
+      <section class="chapters" aria-labelledby="chapter-title">
+        <div class="chapter-heading">
+          <h2 id="chapter-title">Satu alur.<br>Empat kebutuhan.</h2>
+          <p>Pilih bab untuk langsung menonton.</p>
+        </div>
+        <ol>
+          <li><button type="button" data-seek="12"><span class="number">01</span><span class="chapter-label">Reservasi ruang<small>Dari pengajuan ke persetujuan.</small></span><span class="time">00:12 <span aria-hidden="true">↗</span></span></button></li>
+          <li><button type="button" data-seek="24"><span class="number">02</span><span class="chapter-label">Kehadiran<small>Sesi dibuka. Kehadiran tercatat.</small></span><span class="time">00:24 <span aria-hidden="true">↗</span></span></button></li>
+          <li><button type="button" data-seek="33"><span class="number">03</span><span class="chapter-label">Laporan fasilitas<small>Lampiran privat dan riwayat penanganan.</small></span><span class="time">00:33 <span aria-hidden="true">↗</span></span></button></li>
+          <li><button type="button" data-seek="42"><span class="number">04</span><span class="chapter-label">Monitoring ruangan<small>Suhu, kelembapan, gerakan, dan waktu data.</small></span><span class="time">00:42 <span aria-hidden="true">↗</span></span></button></li>
+        </ol>
+      </section>
+      <aside class="disclosure" aria-labelledby="status-title">
+        <p class="eyebrow">STATUS PREVIEW</p>
+        <div>
+          <h2 id="status-title">Video online. Backend AWS belum terhubung.</h2>
+          <p>Halaman ini menayangkan film demo dari aplikasi lokal yang sudah diuji. Ini belum merupakan aplikasi online lengkap. Seluruh data dalam video bersifat sintetis; integrasi AWS aktual masih <strong>0 dari 9 layanan terverifikasi</strong>.</p>
+          <p>Animasi menggunakan screenshot alur nyata, dengan musik instrumental orisinal. QR dalam film adalah ilustrasi nonaktif. Tidak ada voice-over.</p>
+          <a class="caption-download" href="/CampusCloud-ID.vtt" download>Unduh teks pendamping Indonesia <span aria-hidden="true">↓</span></a>
+        </div>
+      </aside>
+      <details class="transcript">
+        <summary>Transkrip dan deskripsi video</summary>
+        <div>
+          <p><strong>00:00 — CampusCloud.</strong> Ruang untuk ide besar. Animasi denah ruangan mengantar ke dashboard mahasiswa, dosen, dan admin.</p>
+          <p><strong>00:12 — Reservasi.</strong> Pengguna memilih ruang, waktu dan keperluan, lalu mengirim permintaan. Admin menyetujui. Slot dilindungi dari bentrok.</p>
+          <p><strong>00:24 — Kehadiran.</strong> Dosen membuka sesi. Mahasiswa check-in menggunakan QR atau token manual. Riwayat kehadiran tersimpan. QR yang ditampilkan adalah ilustrasi nonaktif.</p>
+          <p><strong>00:33 — Fasilitas.</strong> Laporan dengan lampiran privat diterima admin. Status dan riwayat penanganan terlihat.</p>
+          <p><strong>00:42 — Monitoring.</strong> Grafik lokal menunjukkan sampel suhu 27,2°C dan kelembapan 64%. PIR mendeteksi gerakan, bukan jumlah orang.</p>
+          <p><strong>00:52 — Kegiatan dan mobile.</strong> Tampilan informasi kegiatan dan versi layar ponsel dari aplikasi.</p>
+          <p><strong>00:58 — Penutup.</strong> One Campus. One Connected Platform. Hasil lokal: 20 unit tests, 28 integration tests, 6 browser journeys. AWS belum dideploy atau terverifikasi.</p>
+        </div>
+      </details>
+    </main>
+    <footer class="wrap footer"><span>CampusCloud</span><span>PROTOTIPE AKADEMIK <span aria-hidden="true">/</span> DEMO LOKAL</span></footer>
+  </body>
+</html>

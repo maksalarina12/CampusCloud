@@ -1,0 +1,81 @@
+{
+  "observedAtUtc": "2026-11-30T14:33:12.604150+00:00",
+  "environment": "local Linux x86_64; no cloud calls",
+  "status": "PASS",
+  "requiredFilesChecked": 21,
+  "filesScannedForCredentialPatterns": {
+    "source": 106,
+    "build": 23
+  },
+  "credentialPatternFindings": [],
+  "limitations": [
+    "Heuristic static pattern check, not proof that every possible secret is absent.",
+    "Ignored credentials/local state were not opened.",
+    "Git staging/remote CI cannot be checked: workspace has no Git metadata.",
+    "Markdown link check verifies local target existence, not HTTP links or heading anchors."
+  ],
+  "ignoreRulesPresent": 13,
+  "markdownLocalLinksChecked": 26,
+  "brokenLocalLinks": [],
+  "screenshotCount": 10,
+  "screenshots": [
+    {
+      "file": "admin-bookings-desktop.png",
+      "sha256": "b86695fbc05e0a11ef45ef527b2451a12c29934a167a07d4294c2e65cce44ce2"
+    },
+    {
+      "file": "event-detail-desktop.png",
+      "sha256": "a0efd19960738f3f04eadb7753b2b20b4d7c7540ab5f681412d13a44e2e33ee1"
+    },
+    {
+      "file": "facility-ticket-desktop.png",
+      "sha256": "d9fc27ac82c5b55c151afd3325ad88b52e1aa89e419619269a299dd166454dba"
+    },
+    {
+      "file": "iot-monitoring-desktop.png",
+      "sha256": "9937fad60d09c1e832ead026a1f8d49117e62bd1de1fad140b712a44978d9bd5"
+    },
+    {
+      "file": "landing-desktop.png",
+      "sha256": "f1084da9b8b94291d5b09eaf6a2c1c1a443952529e934832304e2ec87fb0b221"
+    },
+    {
+      "file": "lecturer-attendance-desktop.png",
+      "sha256": "78b0240c9806108162d20dc86c8773ea8dd8ba36f7a1c772c10c74966fdbe993"
+    },
+    {
+      "file": "room-detail-mobile-360.png",
+      "sha256": "69464d08d7b070c1324cdadf00e1ee7ff2ea3c5419991227f1dd931e4f67669b"
+    },
+    {
+      "file": "rooms-mobile-360.png",
+      "sha256": "b245fed9609be707845459d569f3c2dd2b829c326f95b3d3fd2022afeea556be"
+    },
+    {
+      "file": "rooms-tablet-768.png",
+      "sha256": "8d28a2a9cf646f4946e0def7e38529bedcd5ba557f69c152aa00e4a998e988ed"
+    },
+    {
+      "file": "student-dashboard-desktop.png",
+      "sha256": "a20864a989f9fc9eefd60f9328239a6a23535b6ebfcdb53fe25010c63b34f08d"
+    }
+  ],
+  "preservedLogs": [
+    "verification-initial.log",
+    "verification-browser.log"
+  ],
+  "awsVerifiedServices": 0,
+  "finalizedAtUtc": "2026-11-30T14:37:22.056696+00:00",
+  "templateAndShellChecks": {
+    "ec2DeployShellSyntax": {
+      "status": "PASS",
+      "exitCode": 0,
+      "diagnostics": ""
+    },
+    "cloudFormationSchema": {
+      "status": "PASS",
+      "exitCode": 0,
+      "diagnostics": ""
+    }
+  }
+}

@@ -1,0 +1,7 @@
+assets/
+output/
+__pycache__/
+site/*.mp4
+site/*.jpg
+site/*.vtt
+site/.vercel/
