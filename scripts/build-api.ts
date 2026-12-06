@@ -28,6 +28,8 @@ if (existsSync("dist/api/aws")) {
   await writeFile(
     "dist/lambda/package.json",
     JSON.stringify({
+      name: "campuscloud-lambda",
+      version: manifest.version,
       type: "module",
       dependencies: { sharp: manifest.dependencies.sharp },
     }),
