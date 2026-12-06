@@ -15,8 +15,18 @@ Parameters:
     AllowedPattern: "^[a-z0-9-]{3,50}$"
   SigningSecretArn:
     Type: String
-    AllowedPattern: "^arn:[^:]+:secretsmanager:[^:]+:[0-9]{12}:secret:.+$"
+    Default: ""
+    AllowedPattern: "^$|^arn:[^:]+:secretsmanager:[^:]+:[0-9]{12}:secret:.+$"
     Description: Existing approved secret containing at least 32 random characters. No secret value here.
+  SigningSecretValue:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: Learner Lab fallback only; use Secrets Manager in production.
+  SecretMode:
+    Type: String
+    Default: secretsmanager
+    AllowedValues: [secretsmanager, parameter]
   CreateIamRoles:
     Type: String
     Default: "false"
@@ -78,6 +88,7 @@ Conditions:
   MakeSns: !Equals [!Ref EnableSns, "true"]
   MakeSchedule: !Equals [!Ref EnableOutboxSchedule, "true"]
   MakeMonitoring: !Equals [!Ref EnableMonitoring, "true"]
+  UseSecretManager: !Equals [!Ref SecretMode, secretsmanager]
 Globals:
   Function:
     Runtime: nodejs24.x
@@ -90,6 +101,8 @@ Globals:
         CAMPUSCLOUD_MODE: aws
         STAGE: !Ref Stage
         TABLE_NAME: !Ref Data
+        QR_SECRET_ARN: !Ref SigningSecretArn
+        QR_SECRET_VALUE: !Ref SigningSecretValue
     Tags:
       Project: CampusCloud
       Environment: !Ref Stage
@@ -443,11 +456,15 @@ Resources:
                       !Sub "${Attachments.Arn}/ready/${Stage}/*",
                     ],
                 }
-              - {
-                  Effect: Allow,
-                  Action: ["secretsmanager:GetSecretValue"],
-                  Resource: !Ref SigningSecretArn,
-                }
+              - !If [
+                  UseSecretManager,
+                  {
+                    Effect: Allow,
+                    Action: ["secretsmanager:GetSecretValue"],
+                    Resource: !Ref SigningSecretArn,
+                  },
+                  !Ref AWS::NoValue,
+                ]
               - {
                   Effect: Allow,
                   Action: ["logs:CreateLogStream", "logs:PutLogEvents"],
@@ -518,11 +535,15 @@ Resources:
                     ],
                   Resource: [!GetAtt Data.Arn, !Sub "${Data.Arn}/index/*"],
                 }
-              - {
-                  Effect: Allow,
-                  Action: ["secretsmanager:GetSecretValue"],
-                  Resource: !Ref SigningSecretArn,
-                }
+              - !If [
+                  UseSecretManager,
+                  {
+                    Effect: Allow,
+                    Action: ["secretsmanager:GetSecretValue"],
+                    Resource: !Ref SigningSecretArn,
+                  },
+                  !Ref AWS::NoValue,
+                ]
               - !If [
                   MakeSns,
                   {

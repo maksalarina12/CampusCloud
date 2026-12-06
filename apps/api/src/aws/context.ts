@@ -10,17 +10,21 @@ import { SignedTokens } from "../auth/tokens.js";
 import { ensure } from "../domain/errors.js";
 export async function awsContext() {
   const config = awsConfig();
-  const secret = await new SecretsManagerClient({ maxAttempts: 3 }).send(
-    new GetSecretValueCommand({ SecretId: config.QR_SECRET_ARN }),
-  );
+  const secretValue =
+    config.QR_SECRET_VALUE ??
+    (
+      await new SecretsManagerClient({ maxAttempts: 3 }).send(
+        new GetSecretValueCommand({ SecretId: config.QR_SECRET_ARN }),
+      )
+    ).SecretString;
   ensure(
-    secret.SecretString && secret.SecretString.length >= 32,
+    secretValue && secretValue.length >= 32,
     500,
     "SIGNING_CONFIG",
     "Signing secret unavailable.",
   );
   const store = new DynamoStore(config.TABLE_NAME),
-    tokens = new SignedTokens(secret.SecretString),
+    tokens = new SignedTokens(secretValue),
     blobs = new S3Blobs(config.ATTACHMENT_BUCKET),
     sns = new SNSClient({ maxAttempts: 3 });
   const send = async (summary: string) => {
@@ -38,5 +42,5 @@ export async function awsContext() {
       }),
     );
   };
-  return { config, store, tokens, blobs, secret: secret.SecretString, send };
+  return { config, store, tokens, blobs, secret: secretValue, send };
 }
