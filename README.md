@@ -1,14 +1,99 @@
 # CampusCloud
 
-**One Campus. One Connected Platform.** Prototipe akademik layanan kampus dengan reservasi atomik, absensi QR, laporan fasilitas privat, dan monitoring ruangan. UI berbahasa Indonesia; waktu tampil WIB, data disimpan UTC.
+**One Campus. One Connected Platform.**
 
-Implementasi mengikuti `CAMPUSCLOUD_BUSINESS_BIBLE.md` dan `CAMPUSCLOUD_MEGA_PROMPT.md`. Konteks USK merupakan contoh akademik, bukan kerja sama atau integrasi sistem resmi. Semua akun, ruangan operasional, laporan, dan pembacaan awal adalah data sintetis.
+CampusCloud is an open-source campus operations platform for room reservations, attendance, facility reports, campus events, and room-condition monitoring. It is built as an academic prototype with a domain-driven backend, a responsive React interface, and an Indonesian-language UI with Western Indonesia Time (WIB) scheduling.
 
-**Status:** aplikasi lokal persisten dan **preview online dengan database bersama** sudah berjalan. Preview: https://campuscloud-web-20261130.vercel.app/login — pilih Mahasiswa (Ayu/Rizki), Dosen, atau Administrator tanpa membuat akun. Perubahan tersimpan di Neon PostgreSQL dan tersinkron otomatis sekitar 5 detik antarperangkat saat halaman aktif. Semua pengunjung dapat menjadi Admin; gunakan data dan foto sintetis saja. Adapter serta template sembilan layanan AWS tersedia, tetapi AWS belum terhubung atau terverifikasi. Lihat [panduan deployment](docs/FRONTEND_DEPLOYMENT.md) dan [matriks bukti AWS](docs/AWS_EVIDENCE.md).
+[Live Demo](https://campuscloud-web-20261130.vercel.app/login) · [Motion Film](https://campuscloud-film-20261130.vercel.app) · [Architecture](docs/ARCHITECTURE.md) · [MIT License](LICENSE)
 
-## Jalankan lokal
+> CampusCloud is an independent academic prototype. Universitas Syiah Kuala is used as contextual example only; there is no official affiliation or integration with university systems. All demo identities, rooms, reports, and readings are synthetic.
 
-Prasyarat: Node.js **24.14 atau lebih baru**, npm, Linux/macOS/Windows dengan dukungan Node SQLite. Dependensi dikunci dalam `package-lock.json`.
+## Live Demo
+
+**Open the public demo:** <https://campuscloud-web-20261130.vercel.app/login>
+
+No registration, email, or password is required. Choose any role card to enter the workspace:
+
+| Role | Demo profile | What you can try |
+|---|---|---|
+| Student | Ayu Pratama, Rizki Fadli | Browse rooms, request bookings, cancel your own requests, check in with a lecturer token, report facility issues, register for events |
+| Lecturer | Dr. Nadia Rahman | Open and close attendance sessions, display a rotating QR token, review the roster, submit reasoned attendance corrections, export CSV |
+| Administrator | Sarah Putri | Approve or reject booking requests, triage facility reports, manage devices and events, view participants, inspect the audit trail and system status |
+
+The shared preview stores data in a server-side PostgreSQL database. Changes made from one browser or device become visible to other active sessions through automatic polling about every five seconds, and data persists across refreshes and sign-outs.
+
+**Demo scope:** this preview is intentionally open. Any visitor can select the Administrator role and change the shared sample dataset. Use synthetic names, text, and photos only. The preview runs on Vercel with Neon PostgreSQL; **AWS services are not connected in the live preview** and are shown as simulations in the system view.
+
+## Screenshots
+
+| Public landing page | Role selection without credentials |
+|---|---|
+| ![CampusCloud landing page](docs/evidence/shared-preview/landing-desktop.png) | ![CampusCloud role selection](docs/evidence/shared-preview/login-desktop.png) |
+
+| Student dashboard | Administrator booking approvals |
+|---|---|
+| ![Student dashboard](docs/evidence/shared-preview/student-dashboard-desktop.png) | ![Administrator booking management](docs/evidence/shared-preview/admin-bookings-desktop.png) |
+
+| Lecturer attendance session | Facility report and private attachment |
+|---|---|
+| ![Lecturer attendance session](docs/evidence/shared-preview/lecturer-attendance-desktop.png) | ![Facility report detail](docs/evidence/shared-preview/facility-ticket-desktop.png) |
+
+| Event registration | IoT room monitoring |
+|---|---|
+| ![Campus event detail](docs/evidence/shared-preview/event-detail-desktop.png) | ![IoT monitoring dashboard](docs/evidence/shared-preview/monitoring-desktop.png) |
+
+<p align="left">
+  <img src="docs/evidence/shared-preview/rooms-mobile-360.png" width="240" alt="Room directory on a 360 pixel mobile viewport">
+  <br>
+  <sub>Responsive room directory at a 360 px viewport.</sub>
+</p>
+
+## Features
+
+- **Conflict-free room booking** — Pending requests do not lock a room. Approval atomically claims every 30-minute slot in a transaction, so overlapping approvals cannot both succeed. Supports 30–240 minute durations, 08:00–18:00 WIB operating hours, idempotency keys, rejection reasons, cancellation, and CSV export.
+- **Short-lived attendance verification** — Lecturers open a course session and issue a rotating token (60-second lifetime) with QR display and manual entry. Students check in from an enrolled account; duplicate check-ins are rejected. Lecturers can review the roster, apply corrections with a reason, and export records.
+- **Facility reporting workflow** — Students create reports with category, severity, location, and description; administrators triage them through a status workflow with a complete history timeline. JPG/PNG attachments are validated and stored as private objects with owner-scoped downloads.
+- **Campus events** — Administrators create, edit, publish, and inspect events. Capacity is enforced transactionally during registration; students can register and cancel; participant lists can be exported as CSV.
+- **Room-condition monitoring** — Temperature, humidity, and PIR motion telemetry with recorded/received timestamps, freshness states, and gap-aware charts. A simulator supports normal, high-temperature, no-motion, and invalid payload patterns. PIR detects motion only and does not prove room occupancy or absence.
+- **Role-aware dashboards and notifications** — Each role sees its own summary, unread notifications, and permitted actions. Administrators have an audit trail, device controls, outbox simulation, and a service-status view that distinguishes configured, simulated, and verified resources.
+- **Localization and accessibility** — Indonesian interface, WIB display with UTC storage, semantic controls, visible focus states, keyboard-operable dialogs, reduced-motion support, and scroll-contained mobile tables.
+
+Detailed business rules are documented in [`CAMPUSCLOUD_BUSINESS_BIBLE.md`](CAMPUSCLOUD_BUSINESS_BIBLE.md) and [`CAMPUSCLOUD_MEGA_PROMPT.md`](CAMPUSCLOUD_MEGA_PROMPT.md).
+
+## Architecture
+
+```text
+apps/web          React UI, routing, data fetching, camera scanner, charts
+apps/api          Express application, domain services, auth, storage adapters, seeds
+packages/shared   Shared TypeScript models, Zod schemas, booking rules, labels
+infrastructure    AWS SAM templates, IoT policy/rule, EC2/Nginx, Vercel config
+simulator         MQTT telemetry publisher
+video             Motion-film source, render pipeline, and static player
+docs              Architecture, AWS evidence, security, testing, deployment records
+```
+
+The backend is organized around explicit domain services for bookings, attendance, events, telemetry, notifications, and facility tickets. These services depend on small storage interfaces:
+
+- **Relational store** — SQLite for local development and a bounded PostgreSQL store for the public Vercel preview, preserving conditional writes, version checks, atomic transactions, and keyed pagination.
+- **Blob store** — Local private files for development, PostgreSQL-backed blobs for the preview, and S3 adapter support for AWS mode.
+- **Identity** — Synthetic local accounts for local/demo modes; AWS mode defines Cognito OAuth2 PKCE with signed JWT verification and server-side role/ownership checks.
+
+AWS adapters and SAM templates cover nine services: Cognito, API Gateway, Lambda, DynamoDB, S3, SNS, IoT Core, CloudWatch, and EC2. **They are prepared but not provisioned or verified in this repository's current deployment** (`0/9` verified); the live preview explicitly reports `awsConnected: false`. See [AWS evidence](docs/AWS_EVIDENCE.md) and [AWS setup](docs/AWS_SETUP.md).
+
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | React 19, TypeScript, Vite, React Router, TanStack Query, Recharts, Lucide icons, ZXing browser scanner |
+| Backend | Node.js 24, Express 5, Zod, JOSE, Sharp |
+| Data | SQLite (local), Neon serverless PostgreSQL (public preview), DynamoDB and S3 adapters (AWS mode) |
+| AWS target | Cognito, API Gateway, Lambda, DynamoDB, S3, SNS, IoT Core, CloudWatch, EC2 |
+| Testing | Vitest, Playwright, axe-core |
+| Delivery | Vercel static hosting and functions, Vercel-managed Neon integration, GitHub Actions workflow template |
+
+## Local Development
+
+**Requirements:** Node.js 24.14 or newer, npm, and a Linux, macOS, or Windows environment with Node's built-in SQLite support.
 
 ```bash
 npm ci
@@ -16,66 +101,31 @@ cp .env.example .env
 npm run dev
 ```
 
-Buka **http://127.0.0.1:5173**. API: `http://127.0.0.1:4000/v1`. Gunakan `127.0.0.1` secara konsisten agar origin cocok. Tidak diperlukan akun AWS untuk mode lokal; setelah dependensi terpasang aplikasi tidak memerlukan koneksi AWS.
+Open **<http://127.0.0.1:5173>**. The local API runs at `http://127.0.0.1:4000/v1`. Use `127.0.0.1` consistently so origins match.
 
-Di `/login`, pilih **Mahasiswa**, **Dosen**, atau **Admin**. Pilihan akun sintetis tersedia pada mode lokal dan preview bersama yang diaktifkan secara eksplisit; mode AWS tetap memakai autentikasi Cognito. Akun tambahan tersedia melalui API lokal untuk pengujian kepemilikan.
+On `/login`, select **Mahasiswa**, **Dosen**, or **Admin**. Local mode uses synthetic accounts and does not require an AWS account. Data is created only when the database is empty and is stored under `.local/`:
 
-| Role lokal | ID sintetis | Alur utama |
-|---|---|---|
-| Mahasiswa | `student-ayu`, `student-rizki` | Minta ruangan, batalkan permintaan sendiri, check-in, laporkan fasilitas, daftar kegiatan |
-| Dosen | `lecturer-nadia`, `lecturer-bima` | Reservasi, buka/tutup sesi mata kuliah sendiri, QR, roster, koreksi dengan alasan, CSV |
-| Admin | `admin-sarah` | Approval, antrean fasilitas, perangkat, kegiatan/peserta, audit, status layanan |
+- `.local/campuscloud.sqlite`
+- `.local/attachments/`
+- `.local/signing-secret`
 
-Data otomatis disemai hanya jika belum ada; refresh dan restart tidak menghapus perubahan atau menyegarkan last-seen sensor. Penyimpanan default: `.local/campuscloud.sqlite`, `.local/attachments`, dan kunci penandatanganan `.local/signing-secret`. Direktori ini diabaikan dari source control.
+These files are git-ignored. To reset only a local dataset, stop the server first and run:
 
 ```bash
-npm run seed:local
-# Hanya jika memang ingin membuang seluruh data sintetis default; hentikan server dahulu:
 npm run reset:local -- --confirm-local-reset
 ```
 
-Reset menolak mode AWS dan menolak `LOCAL_DATA_DIR` khusus. Cadangkan data sebelum reset bila ingin mempertahankan demo.
-
-## Halaman yang berfungsi
-
-| Path | Fungsi |
-|---|---|
-| `/`, `/login`, `/auth/callback` | Landing, login lokal atau Cognito PKCE sesuai build |
-| `/app` | Dashboard sesuai role dari respons API |
-| `/app/rooms`, `/app/rooms/:id` | Filter, detail, agenda harian 30 menit, pengajuan reservasi |
-| `/app/bookings` | Reservasi sendiri atau antrean approval admin, alasan penolakan, batal, CSV |
-| `/app/attendance` | Kehadiran mahasiswa; sesi, QR, roster, koreksi dan CSV untuk pengajar/admin |
-| `/app/facilities`, `/app/facilities/:id` | Laporan, unggah JPG/PNG privat, unduh terotorisasi, timeline, triase |
-| `/app/iot` | Perangkat, suhu/kelembapan/PIR, riwayat, freshness, simulasi lokal admin |
-| `/app/events`, `/app/events/:id` | Detail, daftar/batal, kuota atomik; edit dan peserta/CSV admin |
-| `/app/notifications`, `/app/settings` | Notifikasi sendiri, profil dan panduan |
-| `/app/system`, `/app/audit` | Khusus admin: sembilan status layanan, outbox simulasi, jejak audit |
-
-Reservasi `PENDING` belum mengunci ruang. Hanya persetujuan admin yang mengambil seluruh slot dalam satu transaksi. PIR mendeteksi gerakan, bukan jumlah orang atau bukti ruangan kosong. Absensi QR berumur pendek tidak membuktikan keberadaan fisik.
-
-## Simulator dan notifikasi
-
-Dengan API lokal berjalan:
+Useful commands:
 
 ```bash
+npm run seed:local        # Seed local data if needed
 npm run iot:simulate -- --count 2 --interval 1 --pattern normal
-npm run iot:simulate -- --count 2 --interval 1 --pattern hot
-npm run iot:simulate -- --count 1 --pattern invalid
-npm run outbox:process
-```
-
-Default simulator berhenti setelah maksimal 10 sampel dengan interval 60 detik. Pola `no-motion` dan `disconnect` juga tersedia. Proses outbox lokal hanya menghasilkan `SIMULATED`; tidak mengirim email. Panduan MQTT TLS yang memerlukan persetujuan ada di [simulator/README.md](simulator/README.md).
-
-## Pemeriksaan dan build
-
-Hasil verifikasi lokal 30 November 2026: **20 unit/adapter tests, 28 integration tests, dan 6 browser journeys lulus**, bersama lint/typecheck/build, restart/simulator smoke, artifact, OpenAPI dan template checks. Rincian cakupan, failure awal yang diperbaiki, log dan hal yang belum diuji ada di [TEST_REPORT.md](docs/TEST_REPORT.md).
-
-```bash
-npm run lint
+npm run outbox:process    # Process the local simulated outbox
+npm run test              # Unit and adapter tests
+npm run test:integration  # Domain/store integration tests
+npm run test:e2e          # Browser journeys (uses isolated ports and data)
 npm run typecheck
-npm run test
-npm run test:integration
-npm run test:e2e
+npm run lint
 npm run build
 npm run test:smoke
 npm run infra:validate
@@ -83,27 +133,38 @@ npm run api:validate
 npm run artifacts:validate
 ```
 
-`test:e2e` menggunakan Google Chrome, API port 4101 dan web port 5199, serta direktori data sementara; tidak menyentuh `.local`. Jika Chrome belum ada, instal browser uji di mesin/CI yang diizinkan: `npx playwright install --with-deps chrome`. `test:smoke` membutuhkan hasil build dan port 4102 yang kosong; memeriksa restart proses API produksi, seluruh pola simulator, dan outbox lokal. Perintah ini menggunakan data sementara yang dibersihkan setelah selesai.
+`npm run test:e2e` requires Google Chrome and uses isolated ports `4101` and `5199` with temporary data; it does not touch `.local`. `npm run test:smoke` requires a completed `npm run build`.
 
-`npm run build` menghasilkan `dist/web`, `dist/api`, dan `dist/lambda`; perintah ini **tidak melakukan deployment**. Untuk mencoba API hasil build gunakan `npm start`, lalu jalankan `npm run dev:web` pada terminal lain. API hasil build tidak melayani SPA; target frontend cloud adalah Nginx pada EC2.
+## Verification
 
-`artifacts:validate` memerlukan hasil build API dan membuat `dist/web-aws` dengan konfigurasi public `.invalid` untuk memeriksa tidak ada kode login/simulator lokal. Juga mengimpor tiga handler dan packaged Sharp di host tanpa invocation. Artefak `.invalid` hanya untuk verifikasi, bukan deployment. Template CI pada `infrastructure/ci/github-actions.yml` memuat pemeriksaan lokal tanpa credential/deployment AWS. GitHub Actions belum diaktifkan: token GitHub saat push tidak memiliki izin `workflow`. Untuk mengaktifkan nanti, salin template ke `.github/workflows/ci.yml` melalui akses yang memiliki izin tersebut; seluruh perintah tetap bisa dijalankan manual.
+The repository includes local verification evidence and automated browser checks:
 
-AWS bundle dengan Sharp harus dibangun pada Linux x86_64 yang kompatibel dengan Lambda Amazon Linux 2023. Jalankan `npm ci` di lingkungan build tersebut; jangan menyalin native dependency hasil macOS/Windows ke Lambda.
+- **20** unit and adapter tests, **28** integration tests, and **6** end-to-end browser journeys.
+- Typecheck, ESLint, production build, local smoke/restart checks, infrastructure template validation, OpenAPI drift checks, and artifact checks.
+- A shared-preview check using **four independent browser contexts** covering role sign-in, booking request → admin approval, lecturer token → student check-in, duplicate rejection, facility upload/download, event registration and CSV export, sensor simulation, logout, mobile width, and selected WCAG automated checks.
 
-## Struktur dan dokumentasi
+Evidence and reproduction notes are available in [TEST_REPORT.md](docs/TEST_REPORT.md), [FRONTEND_DEPLOYMENT.md](docs/FRONTEND_DEPLOYMENT.md), and [`docs/evidence/`](docs/evidence/).
 
-- `apps/web`: React, Router, Query, UI responsif, pemindai kamera dan grafik yang dimuat saat diperlukan.
-- `apps/api`: domain bersama, Express, SQLite, Cognito/DynamoDB/S3/SNS, handler Lambda API/IoT/outbox.
-- `packages/shared`: model, Zod, izin pengajar, slot dan format waktu.
-- `infrastructure`: SAM/CloudFormation, EC2/Nginx, kebijakan/rule IoT, validasi lokal.
-- [Arsitektur dan pola akses](docs/ARCHITECTURE.md), [OpenAPI](docs/openapi.yaml), [keputusan](docs/DECISIONS.md).
-- [Setup AWS](docs/AWS_SETUP.md), [bukti AWS](docs/AWS_EVIDENCE.md), [keamanan](docs/SECURITY.md), [biaya/cleanup](docs/COST_AND_CLEANUP.md).
-- [Hasil pengujian](docs/TEST_REPORT.md), [skenario presentasi](docs/DEMO_SCRIPT.md), [progres dan backlog](docs/PROGRESS.md), [tangkapan layar](docs/evidence/).
-- [Source dan panduan video motion graphic](video/README.md): capture UI sintetis terisolasi, animasi 64 detik, musik orisinal, subtitle, dan halaman penayangan statis. Hosting video terpisah dari deployment aplikasi/backend AWS.
+## Deployment Notes
 
-Preview web publik: **https://campuscloud-web-20261130.vercel.app**. Login peran langsung, reservasi/approval, absensi, laporan/foto, dan kegiatan memakai backend Vercel dengan database Neon bersama. Email dan sensor tetap simulasi; AWS belum terhubung. [Bukti dan konfigurasi deployment web](docs/FRONTEND_DEPLOYMENT.md).
+- **Public preview:** the deployed Vercel project serves a Vite build from `apps/web` and bundles the API function from `apps/api`. PostgreSQL backs the data, with `CAMPUSCLOUD_MODE=shared-demo` and a server-only database connection configured in the hosting environment. Run `npm run build:preview` to reproduce the frontend/function build locally.
+- **Local mode:** SQLite and local synthetic accounts; no cloud credentials required.
+- **AWS mode:** adapters, SAM templates, and IAM policies are included for future deployment. They have not been provisioned in this repository's current deployment. Never commit environment files, database URLs, signing secrets, or cloud credentials; `.env.example` contains placeholders only.
 
-Film/demo publik: **https://campuscloud-film-20261130.vercel.app**. Video 64 detik Full HD sudah dapat diputar/diunduh; [bukti deployment](video/DEPLOYMENT.md) mencatat pemeriksaan domain publik. Domain film dan frontend web terpisah; backend AWS belum di-deploy.
+Security and responsible-use notes are documented in [SECURITY.md](docs/SECURITY.md). The public preview is a demonstration environment: do not enter personal, confidential, or production data, and do not reuse demo identities for real authentication.
 
-Belum dilakukan: deployment backend publik, pengujian transaksi di DynamoDB asli, login Cognito asli, MQTT TLS asli, pengiriman/konfirmasi SNS, pengukuran kinerja produksi, kamera pada perangkat fisik, dan wawancara pengguna. Kalender mingguan, paging UI lintas seluruh dataset, serta CRUD course/enrollment melalui UI masih backlog; proses seed/admin terdokumentasi digunakan untuk demo. Publikasi halaman film/frontend preview tidak mengubah status integrasi AWS tersebut.
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [AWS setup](docs/AWS_SETUP.md) and [AWS evidence matrix](docs/AWS_EVIDENCE.md)
+- [Security](docs/SECURITY.md) and [cost/cleanup](docs/COST_AND_CLEANUP.md)
+- [Testing report](docs/TEST_REPORT.md)
+- [Frontend deployment and shared preview](docs/FRONTEND_DEPLOYMENT.md)
+- [Demo script](docs/DEMO_SCRIPT.md)
+- [Progress and backlog](docs/PROGRESS.md)
+- [Video and motion-film source](video/README.md)
+- [OpenAPI specification](docs/openapi.yaml)
+
+## License
+
+Released under the [MIT License](LICENSE). Copyright (c) 2026 CampusCloud Contributors.
